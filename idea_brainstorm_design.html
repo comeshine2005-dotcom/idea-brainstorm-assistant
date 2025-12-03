@@ -1,0 +1,503 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>아이템 발제 도우미 | Idea Brainstorming Assistant</title>
+    <!-- Tailwind CSS CDN 로드 -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <style>
+        /* Inter 폰트 사용 */
+        @import url('https://fonts.googleapis.com/css2?family=Inter:wght@100..900&display=swap');
+        body {
+            font-family: 'Inter', sans-serif;
+            background-color: #f7f9fb;
+        }
+        /* Custom scrollbar for better look */
+        .sidebar {
+            /* For mobile/tablet scrolling the content */
+            height: calc(100vh - 4rem); 
+        }
+        .summary-card {
+            transition: transform 0.2s ease-in-out, box-shadow 0.2s ease-in-out;
+            cursor: default; /* 카드 자체 클릭은 기본값으로 */
+        }
+        .summary-card:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 10px 15px -3px rgba(0, 0, 0, 0.1), 0 4px 6px -2px rgba(0, 0, 0, 0.05);
+        }
+        /* Delete Button Hover Effect */
+        .delete-btn {
+            opacity: 0;
+            transition: opacity 0.2s ease-in-out;
+        }
+        .summary-card:hover .delete-btn {
+            opacity: 1;
+        }
+        /* Mobile: Always show delete button */
+        @media (max-width: 640px) {
+            .delete-btn {
+                opacity: 1;
+            }
+        }
+        /* Modal Overlay */
+        .modal-overlay {
+            background-color: rgba(0, 0, 0, 0.6);
+            backdrop-filter: blur(4px);
+        }
+    </style>
+</head>
+<body class="text-gray-800">
+
+    <!-- App Shell Container -->
+    <div class="min-h-screen flex flex-col">
+
+        <!-- Header/Navbar -->
+        <header class="bg-white shadow-lg sticky top-0 z-10">
+            <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-4 flex justify-between items-center">
+                <div class="flex items-center space-x-3">
+                    <svg class="w-8 h-8 text-indigo-600" fill="none" stroke="currentColor" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9.663 17h4.673M12 3v1m6.364 1.636l-.707.707M3.636 5.636l.707.707m0 12.728l-.707.707M6.364 18.364l-.707-.707M16 19h2.121c.53 0 1.049-.211 1.424-.586.375-.375.586-.894.586-1.424V11.5M10.75 4.75a7.25 7.25 0 11-4.957 2.043l-.707-.707A8.75 8.75 0 1012 3.25V4.75zM12 17a3 3 0 100-6 3 3 0 000 6z"></path>
+                    </svg>
+                    <h1 class="text-2xl font-bold text-indigo-700">아이템 발제 도우미</h1>
+                </div>
+                <div class="flex items-center space-x-4">
+                    <input type="search" placeholder="검색 (예: 환경, AI)" class="hidden sm:block px-4 py-2 w-72 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-indigo-500 transition duration-150">
+                    
+                    <!-- 아이템 추가 버튼 -->
+                    <button id="addItemBtn" class="bg-indigo-600 hover:bg-indigo-700 text-white font-semibold py-2 px-4 rounded-lg shadow-md transition duration-150 flex items-center space-x-1">
+                        <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 6v6m0 0v6m0-6h6m-6 0H6"></path></svg>
+                        <span class="hidden sm:inline">아이템 추가</span>
+                    </button>
+                </div>
+            </div>
+        </header>
+
+        <!-- Main Content Area (Sidebar + Article List) -->
+        <div class="flex flex-1 max-w-7xl mx-auto w-full">
+            
+            <!-- Sidebar: Categories and Subcategories -->
+            <nav id="sidebar" class="w-64 bg-white border-r border-gray-200 hidden md:block p-4 sticky top-[4rem] sidebar overflow-y-auto">
+                <h2 class="text-lg font-semibold mb-4 text-gray-700">분류 탐색</h2>
+                
+                <!-- Main Categories -->
+                <div id="main-categories" class="space-y-1">
+                    <button data-category="policy" class="category-btn w-full text-left p-2 rounded-lg bg-indigo-50 text-indigo-700 font-medium hover:bg-indigo-100 transition duration-150 active-category">
+                        사회 (Society)
+                    </button>
+                    <button data-category="science" class="category-btn w-full text-left p-2 rounded-lg text-gray-700 hover:bg-gray-100 transition duration-150">
+                        과학/기술 (Science/Tech)
+                    </button>
+                    <button data-category="culture" class="category-btn w-full text-left p-2 rounded-lg text-gray-700 hover:bg-gray-100 transition duration-150">
+                        문화/미디어 (Culture/Media)
+                    </button>
+                </div>
+
+                <!-- Subcategories -->
+                <div id="sub-categories" class="mt-6 border-t pt-4">
+                    <h3 class="font-medium text-sm text-gray-500 mb-2 uppercase tracking-wider">사회 하위 주제</h3>
+                    <div class="space-y-1">
+                        <button data-sub="전체 아이템" class="sub-btn w-full text-left pl-4 py-1.5 rounded-lg text-sm text-gray-600 hover:bg-gray-50 transition duration-150 active-sub">
+                            전체 아이템
+                        </button>
+                        <button data-sub="노동" class="sub-btn w-full text-left pl-4 py-1.5 rounded-lg text-sm text-gray-600 hover:bg-gray-50 transition duration-150">
+                            노동
+                        </button>
+                        <button data-sub="교육" class="sub-btn w-full text-left pl-4 py-1.5 rounded-lg text-sm text-gray-600 hover:bg-gray-50 transition duration-150">
+                            교육
+                        </button>
+                        <button data-sub="환경" class="sub-btn w-full text-left pl-4 py-1.5 rounded-lg text-sm text-gray-600 hover:bg-gray-50 transition duration-150">
+                            환경
+                        </button>
+                        <button data-sub="국제" class="sub-btn w-full text-left pl-4 py-1.5 rounded-lg text-sm text-gray-600 hover:bg-gray-50 transition duration-150">
+                            국제
+                        </button>
+                    </div>
+                </div>
+            </nav>
+
+            <!-- Article List/Main Content -->
+            <main class="flex-1 p-4 sm:p-8 overflow-y-auto">
+                <h2 id="current-view-title" class="text-3xl font-extrabold text-gray-900 mb-6">
+                    사회 (Society) - 전체 아이템
+                </h2>
+                
+                <!-- Filter/Mobile Category Selector -->
+                <div class="md:hidden mb-6">
+                    <label for="mobile-category" class="sr-only">카테고리 선택</label>
+                    <select id="mobile-category" class="w-full p-3 border border-gray-300 rounded-lg shadow-sm focus:ring-indigo-500 focus:border-indigo-500">
+                        <!-- Options will be populated by JS -->
+                    </select>
+                </div>
+
+                <!-- Loading Indicator -->
+                <div id="loading-indicator" class="text-center p-10 hidden">
+                    <div class="animate-spin inline-block w-8 h-8 border-4 border-indigo-500 border-t-transparent rounded-full" role="status"></div>
+                    <p class="mt-2 text-indigo-600 font-medium">아이템을 불러오는 중...</p>
+                </div>
+                
+                <!-- Message Box (for success/error messages) -->
+                <div id="message-box" class="mb-4 p-3 rounded-lg hidden" role="alert"></div>
+
+
+                <!-- Article Summaries Grid -->
+                <div id="article-grid" class="grid gap-6 sm:grid-cols-1 lg:grid-cols-2 xl:grid-cols-3">
+                    <!-- Cards will be rendered here by JavaScript -->
+                </div>
+            </main>
+        </div>
+
+    </div>
+
+    <!-- Add Item Modal -->
+    <div id="addItemModal" class="modal-overlay fixed inset-0 z-50 flex items-center justify-center p-4 hidden">
+        <div class="bg-white rounded-xl shadow-2xl w-full max-w-lg overflow-y-auto max-h-full">
+            <div class="p-6 border-b flex justify-between items-center">
+                <h3 class="text-2xl font-bold text-gray-800">새 아이템 입력</h3>
+                <button id="closeModalBtn" class="text-gray-400 hover:text-gray-600">
+                    <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"></path></svg>
+                </button>
+            </div>
+            
+            <form id="addItemForm" class="p-6 space-y-4">
+                
+                <div>
+                    <label for="inputCategory" class="block text-sm font-medium text-gray-700">대분류</label>
+                    <select id="inputCategory" required class="mt-1 block w-full p-2 border border-gray-300 rounded-md shadow-sm focus:border-indigo-500 focus:ring-indigo-500">
+                        <option value="policy">사회 (Society)</option>
+                        <option value="science">과학/기술 (Science/Tech)</option>
+                        <option value="culture">문화/미디어 (Culture/Media)</option>
+                    </select>
+                </div>
+
+                <div>
+                    <label for="inputSubcategory" class="block text-sm font-medium text-gray-700">하위 분류</label>
+                    <select id="inputSubcategory" required class="mt-1 block w-full p-2 border border-gray-300 rounded-md shadow-sm focus:border-indigo-500 focus:ring-indigo-500">
+                        <!-- Options populated by JS on category change -->
+                    </select>
+                </div>
+
+                <div>
+                    <label for="inputTitle" class="block text-sm font-medium text-gray-700">아이템 제목 (검정색)</label>
+                    <input type="text" id="inputTitle" required class="mt-1 block w-full p-2 border border-gray-300 rounded-md shadow-sm focus:border-indigo-500 focus:ring-indigo-500" placeholder="예: 유연 근무제 확산">
+                </div>
+
+                <div>
+                    <label for="inputOneLineSummary" class="block text-sm font-medium text-gray-700">한 줄 요약 (보라색)</label>
+                    <input type="text" id="inputOneLineSummary" required class="mt-1 block w-full p-2 border border-gray-300 rounded-md shadow-sm focus:border-indigo-500 focus:ring-indigo-500" placeholder="예: 워라밸 보장을 위한 유연 근무제 도입">
+                </div>
+
+                <div>
+                    <label for="inputThreeLineSummary" class="block text-sm font-medium text-gray-700">3줄 요약 (회색, 세미콜론 ';'으로 구분)</label>
+                    <textarea id="inputThreeLineSummary" rows="4" required class="mt-1 block w-full p-2 border border-gray-300 rounded-md shadow-sm focus:border-indigo-500 focus:ring-indigo-500" placeholder="첫 번째 문장; 두 번째 문장; 세 번째 문장"></textarea>
+                </div>
+                
+                <button type="submit" class="w-full bg-indigo-600 hover:bg-indigo-700 text-white font-bold py-2 px-4 rounded-lg shadow-md transition duration-150 mt-4">
+                    저장하기
+                </button>
+            </form>
+        </div>
+    </div>
+
+
+    <!-- Firebase Imports -->
+    <script type="module">
+        import { initializeApp } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-app.js";
+        import { getAuth, signInAnonymously, signInWithCustomToken, onAuthStateChanged } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-auth.js";
+        import { getFirestore, collection, onSnapshot, setLogLevel, addDoc, deleteDoc, doc } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js";
+
+        // Global Firebase Variables
+        let db = null;
+        let auth = null;
+        let userId = null;
+        let isAuthReady = false;
+
+        // Data Storage
+        let itemsData = [];
+        
+        // Configuration Mapping
+        const CATEGORY_MAP = {
+            policy: { name: '사회 (Society)', subcategories: ['전체 아이템', '노동', '교육', '환경', '국제'] },
+            science: { name: '과학/기술 (Science/Tech)', subcategories: ['전체 아이템', '기술 동향', '미래 기술'] },
+            culture: { name: '문화/미디어 (Culture/Media)', subcategories: ['전체 아이템', '영화', '책', '미디어'] }
+        };
+
+        // UI Elements
+        const mainCategoriesEl = document.getElementById('main-categories');
+        const subCategoriesEl = document.getElementById('sub-categories');
+        const currentViewTitleEl = document.getElementById('current-view-title');
+        const articleGridEl = document.getElementById('article-grid');
+        const mobileCategoryEl = document.getElementById('mobile-category');
+        const loadingIndicatorEl = document.getElementById('loading-indicator');
+        const addItemModalEl = document.getElementById('addItemModal');
+        const addItemFormEl = document.getElementById('addItemForm');
+        const inputCategoryEl = document.getElementById('inputCategory');
+        const inputSubcategoryEl = document.getElementById('inputSubcategory');
+        const messageBoxEl = document.getElementById('message-box');
+
+        // State Variables
+        let currentCategory = 'policy'; 
+        let currentSub = '전체 아이템';
+
+
+        // --- UTILITY FUNCTIONS ---
+        function showMessage(text, type = 'success') {
+            messageBoxEl.textContent = text;
+            messageBoxEl.classList.remove('hidden', 'bg-green-100', 'text-green-700', 'bg-red-100', 'text-red-700');
+            
+            if (type === 'success') {
+                messageBoxEl.classList.add('bg-green-100', 'text-green-700');
+            } else if (type === 'error') {
+                messageBoxEl.classList.add('bg-red-100', 'text-red-700');
+            }
+            setTimeout(() => {
+                messageBoxEl.classList.add('hidden');
+            }, 3000);
+        }
+
+        // --- FIREBASE SETUP ---
+        async function setupFirebaseAndAuth() {
+            setLogLevel('silent'); // Hide debug logs
+            
+            const appId = typeof __app_id !== 'undefined' ? __app_id : 'default-app-id';
+            const firebaseConfig = typeof __firebase_config !== 'undefined' ? JSON.parse(__firebase_config) : {};
+            
+            if (Object.keys(firebaseConfig).length === 0) {
+                loadingIndicatorEl.classList.add('hidden');
+                articleGridEl.innerHTML = `<p class="p-6 text-red-500">DB 설정 오류</p>`;
+                return; 
+            }
+
+            const app = initializeApp(firebaseConfig);
+            db = getFirestore(app);
+            auth = getAuth(app);
+            
+            let initialUser = auth.currentUser;
+            if (!initialUser) {
+                if (typeof __initial_auth_token !== 'undefined') {
+                    await signInWithCustomToken(auth, __initial_auth_token);
+                } else {
+                    await signInAnonymously(auth);
+                }
+            }
+
+            onAuthStateChanged(auth, (user) => {
+                if (user) {
+                    userId = user.uid;
+                    isAuthReady = true;
+                    fetchItems();
+                } else {
+                    isAuthReady = true;
+                }
+            });
+        }
+
+        // --- FIRESTORE FUNCTIONS ---
+        function fetchItems() {
+            if (!db || !isAuthReady) return;
+
+            loadingIndicatorEl.classList.remove('hidden');
+            const appId = typeof __app_id !== 'undefined' ? __app_id : 'default-app-id';
+            const collectionPath = `artifacts/${appId}/public/data/items`;
+            
+            onSnapshot(collection(db, collectionPath), (snapshot) => {
+                itemsData = [];
+                snapshot.forEach(doc => {
+                    const data = doc.data();
+                    if (data.title) {
+                        itemsData.push({ id: doc.id, ...data });
+                    }
+                });
+                loadingIndicatorEl.classList.add('hidden');
+                updateContentDisplay();
+            }, (error) => {
+                loadingIndicatorEl.classList.add('hidden');
+                console.error(error);
+            });
+        }
+        
+        async function saveItemToFirestore(itemData) {
+            if (!db) return;
+            const appId = typeof __app_id !== 'undefined' ? __app_id : 'default-app-id';
+            try {
+                await addDoc(collection(db, `artifacts/${appId}/public/data/items`), itemData);
+                showMessage("저장 완료!", 'success');
+                addItemModalEl.classList.add('hidden');
+                addItemFormEl.reset();
+            } catch (error) {
+                showMessage("저장 실패", 'error');
+            }
+        }
+
+        // Make delete function globally accessible for onclick event
+        window.deleteItem = async function(itemId) {
+            if (!confirm("정말 이 아이템을 삭제하시겠습니까?")) return;
+            
+            if (!db) return;
+            const appId = typeof __app_id !== 'undefined' ? __app_id : 'default-app-id';
+            const docRef = doc(db, `artifacts/${appId}/public/data/items`, itemId);
+            
+            try {
+                await deleteDoc(docRef);
+                showMessage("삭제되었습니다.", 'success');
+            } catch (error) {
+                console.error("Error removing document: ", error);
+                showMessage("삭제 실패", 'error');
+            }
+        };
+
+        // --- UI RENDERING ---
+        function renderItemCard(item) {
+            let ulList = '<li>내용 없음</li>';
+            if (Array.isArray(item.threeLineSummary)) {
+                ulList = item.threeLineSummary.map(line => `<li>${line}</li>`).join('');
+            } else if (typeof item.threeLineSummary === 'string') {
+                const parts = item.threeLineSummary.split(';').map(s => s.trim()).filter(s => s.length > 0);
+                ulList = parts.map(line => `<li>${line}</li>`).join('');
+            }
+            
+            return `
+                <div class="summary-card bg-white p-6 rounded-xl shadow-md border-t-4 border-indigo-500 relative flex flex-col h-full">
+                    <!-- Delete Button (Top Right) -->
+                    <button onclick="deleteItem('${item.id}')" class="delete-btn absolute top-3 right-3 p-1 text-gray-400 hover:text-red-500 hover:bg-red-50 rounded-full transition-colors" title="삭제">
+                        <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16"></path></svg>
+                    </button>
+
+                    <!-- 1. 제목 (맨 위, 검정색) -->
+                    <h3 class="text-xl font-bold text-gray-900 mb-3 pr-6">
+                        ${item.title}
+                    </h3>
+                    
+                    <!-- 2. 한 줄 요약 (그 다음 줄, 보라색) -->
+                    <p class="text-indigo-600 font-semibold mb-4 leading-relaxed">
+                        ${item.oneLineSummary || '요약 없음'}
+                    </p>
+                    
+                    <!-- 3. 3줄 요약 (그 다음 줄, 회색 리스트) -->
+                    <div class="mt-auto pt-4 border-t border-gray-100">
+                        <ul class="list-disc list-inside text-sm text-gray-500 space-y-1.5">
+                            ${ulList}
+                        </ul>
+                    </div>
+                </div>
+            `;
+        }
+
+        function updateContentDisplay() {
+            const mainName = CATEGORY_MAP[currentCategory].name;
+            currentViewTitleEl.textContent = `${mainName} - ${currentSub}`;
+            
+            const filteredItems = itemsData.filter(item => {
+                const isCategoryMatch = item.category === currentCategory;
+                const isSubMatch = currentSub === '전체 아이템' || item.subcategory === currentSub;
+                return isCategoryMatch && isSubMatch;
+            });
+
+            articleGridEl.innerHTML = '';
+
+            if (filteredItems.length === 0) {
+                 articleGridEl.innerHTML = `
+                    <p class="lg:col-span-3 text-lg text-gray-500 p-6 bg-gray-100 rounded-lg shadow-inner">
+                        등록된 아이템이 없습니다. 우측 상단 '아이템 추가' 버튼을 눌러보세요.
+                    </p>
+                `;
+            } else {
+                filteredItems.forEach(item => {
+                    articleGridEl.innerHTML += renderItemCard(item);
+                });
+            }
+        }
+
+        // --- EVENT HANDLING ---
+        function updateSubcategoryOptions(categoryKey) {
+            const subs = CATEGORY_MAP[categoryKey].subcategories.filter(sub => sub !== '전체 아이템');
+            inputSubcategoryEl.innerHTML = subs.map(sub => `<option value="${sub}">${sub}</option>`).join('');
+        }
+
+        inputCategoryEl.addEventListener('change', (event) => updateSubcategoryOptions(event.target.value));
+
+        document.getElementById('addItemBtn').addEventListener('click', () => {
+            if (!isAuthReady) return;
+            addItemModalEl.classList.remove('hidden');
+            updateSubcategoryOptions(inputCategoryEl.value);
+        });
+
+        document.getElementById('closeModalBtn').addEventListener('click', () => addItemModalEl.classList.add('hidden'));
+
+        addItemFormEl.addEventListener('submit', async (event) => {
+            event.preventDefault();
+            const threeLineRaw = document.getElementById('inputThreeLineSummary').value;
+            const threeLineArray = threeLineRaw.split(';').map(s => s.trim()).filter(s => s.length > 0);
+            
+            if (threeLineArray.length === 0) {
+                showMessage("3줄 요약을 입력해주세요.", 'error');
+                return;
+            }
+
+            const newItem = {
+                title: document.getElementById('inputTitle').value,
+                oneLineSummary: document.getElementById('inputOneLineSummary').value,
+                threeLineSummary: threeLineArray,
+                category: document.getElementById('inputCategory').value,
+                subcategory: document.getElementById('inputSubcategory').value,
+                timestamp: Date.now()
+            };
+
+            await saveItemToFirestore(newItem);
+        });
+
+        // Sidebar Logic
+        function updateSidebar(categoryKey) {
+            const data = CATEGORY_MAP[categoryKey];
+            const mainNameKr = data.name.split(' ')[0].replace(/\/.*/, ''); 
+            subCategoriesEl.querySelector('h3').textContent = `${mainNameKr} 하위 주제`;
+            
+            subCategoriesEl.querySelector('div').innerHTML = data.subcategories.map(sub => `
+                <button data-sub="${sub}" class="sub-btn w-full text-left pl-4 py-1.5 rounded-lg text-sm text-gray-600 hover:bg-gray-50 transition duration-150 ${sub === currentSub ? 'bg-gray-100 font-semibold active-sub' : ''}">
+                    ${sub}
+                </button>
+            `).join('');
+            
+            mobileCategoryEl.innerHTML = data.subcategories.map(sub => 
+                `<option value="${sub}" ${sub === currentSub ? 'selected' : ''}>${mainNameKr} > ${sub}</option>`
+            ).join('');
+            
+            document.querySelectorAll('.sub-btn').forEach(btn => btn.addEventListener('click', handleSubCategoryClick));
+        }
+        
+        function handleMainCategoryClick(event) {
+            const newCategory = event.currentTarget.dataset.category;
+            if (newCategory === currentCategory) return;
+            document.querySelectorAll('.category-btn').forEach(btn => {
+                btn.classList.remove('bg-indigo-50', 'text-indigo-700', 'active-category');
+                btn.classList.add('text-gray-700');
+            });
+            event.currentTarget.classList.add('bg-indigo-50', 'text-indigo-700', 'active-category');
+            currentCategory = newCategory;
+            currentSub = '전체 아이템';
+            updateSidebar(currentCategory);
+            updateContentDisplay();
+        }
+
+        function handleSubCategoryClick(event) {
+            const newSub = event.currentTarget.textContent.trim();
+            if (newSub === currentSub) return;
+            document.querySelectorAll('.sub-btn').forEach(btn => btn.classList.remove('bg-gray-100', 'font-semibold', 'active-sub'));
+            event.currentTarget.classList.add('bg-gray-100', 'font-semibold', 'active-sub');
+            currentSub = newSub;
+            updateContentDisplay();
+        }
+        
+        mobileCategoryEl.addEventListener('change', (event) => {
+            currentSub = event.target.value;
+            updateContentDisplay();
+        });
+
+        window.onload = function() {
+            updateSidebar('policy'); 
+            document.querySelectorAll('.category-btn').forEach(btn => btn.addEventListener('click', handleMainCategoryClick));
+            setupFirebaseAndAuth();
+        }
+    </script>
+</body>
+</html>
